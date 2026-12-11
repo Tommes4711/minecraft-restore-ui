@@ -1,0 +1,46 @@
+# Example: add the "restore-ui" service to your existing itzg stack.
+# The other two services are shown only to make the required paths and container
+# names clear - keep your own settings for them.
+#
+# Layout on the host (any base folder works, bind mounts only - no named volumes):
+#   <base>/data      server files   (mounted as /data in the minecraft container)
+#   <base>/backups   mc-backup .tar.gz archives (mounted as /backups in the backup container)
+
+services:
+  minecraft:                                  # itzg/minecraft-server
+    container_name: minecraft
+    volumes:
+      - ./mc/data:/data
+
+  backup:                                     # itzg/mc-backup
+    container_name: minecraft-backup
+    volumes:
+      - ./mc/data:/data:ro
+      - ./mc/backups:/backups
+
+  restore-ui:
+    image: ghcr.io/tommes4711/minecraft-restore-ui:latest
+    pull_policy: always
+    container_name: minecraft-restore-ui
+    restart: unless-stopped
+    ports:
+      - "8085:8080"                           # LAN only! Never forward this port to the internet.
+    environment:
+      APP_PASSWORD: "change-me-to-a-long-password"
+      TZ: "Europe/Berlin"                     # so the times match your backups
+      # UI_LANG: "en"                         # en | de - default: follows the browser language
+      # SECRET_KEY: "random-string"           # keeps you logged in across container restarts
+      # STOP_ORDER: "minecraft-backup,minecraft"   # containers to stop, in this order
+      # START_ORDER: "minecraft,minecraft-backup"  # containers to start afterwards
+      # MC_CONTAINER: "minecraft"             # gets MC_STOP_TIMEOUT to save and stop
+      # MC_STOP_TIMEOUT: "120"
+      # BACKUP_CONTAINER: "minecraft-backup"  # used by the "Back up now" button
+      # KEEP_OLD: "2"                         # how many data.alt-* previous states to keep
+      # DATA_UID: "1000"                      # owner of the restored files (itzg default: 1000)
+      # DATA_GID: "1000"
+    volumes:
+      - ./mc:/mc                              # the folder that contains data/ and backups/
+      - /var/run/docker.sock:/var/run/docker.sock   # root-equivalent, see README "Security"
+    # labels:                                 # optional, for Unraid
+    #   net.unraid.docker.icon: "https://raw.githubusercontent.com/Tommes4711/minecraft-restore-ui/main/icon.png"
+    #   net.unraid.docker.webui: "http://your-host:8085"
